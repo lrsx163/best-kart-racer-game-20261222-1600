@@ -1,4 +1,5 @@
 // Items that create comebacks: turbo, homing rocket, shield bubble, oil slick.
+// Roll weights favour the tail; hits credit the attacker for style-chain scoring.
 import { BOOST_PADS, ITEM_ROWS } from './track.js';
 import { rankKarts } from './karts.js';
 
@@ -36,11 +37,11 @@ export function useItem(kart, race) {
   }
 }
 
-export function hitKart(kart, race, source) {
-  if (kart.shield > 0) { kart.shield = 0; race.events.push({ type: 'blocked', kart }); return false; }
+export function hitKart(kart, race, source, attackerId = -1) {
+  if (kart.shield > 0) { kart.shield = 0; race.events.push({ type: 'blocked', kart, attackerId }); return false; }
   if (kart.spin > 0) return false;
-  kart.spin = 1.15; kart.boost = 0; kart.drift = 0;
-  race.events.push({ type: 'spin', kart, source });
+  kart.spin = 1.15; kart.boost = 0; kart.drift = 0; kart.draft = 0;
+  race.events.push({ type: 'spin', kart, source, attackerId });
   return true;
 }
 
@@ -67,7 +68,7 @@ export function updateItems(race, dt, rng) {
     }
     for (const slick of race.slicks) {
       if (slick.owner !== kart.id && slick.age > 0.6 && Math.hypot(kart.x - slick.x, kart.y - slick.y) < 40) {
-        if (hitKart(kart, race, 'oil')) slick.age = 999;
+        if (hitKart(kart, race, 'oil', slick.owner)) slick.age = 999;
       }
     }
   }
@@ -82,7 +83,7 @@ export function updateItems(race, dt, rng) {
     rocket.angle += Math.max(-2.6 * dt, Math.min(2.6 * dt, diff));
     rocket.x += Math.cos(rocket.angle) * 640 * dt;
     rocket.y += Math.sin(rocket.angle) * 640 * dt;
-    if (Math.hypot(rocket.x - t.x, rocket.y - t.y) < 44) { hitKart(t, race, 'rocket'); rocket.age = 99; }
+    if (Math.hypot(rocket.x - t.x, rocket.y - t.y) < 44) { hitKart(t, race, 'rocket', rocket.owner); rocket.age = 99; }
   }
   race.rockets = race.rockets.filter(r => r.age < 6);
 }

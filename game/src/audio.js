@@ -1,4 +1,5 @@
-// Tiny WebAudio synth: engine hum, drift screech, item chimes, countdown beeps.
+// Tiny WebAudio synth: engine hum, drift screech, slipstream whoosh,
+// style-chain chimes that rise with the chain, item jingles, countdown beeps.
 let ctx = null, engineOsc = null, engineGain = null;
 
 export function initAudio() {
@@ -40,5 +41,8 @@ export function sfx(name) {
   if (name === 'blocked' || name === 'shield') tone(520, 0.2, 'sine', 0.09, 260);
   if (name === 'bump') tone(120, 0.12, 'triangle', 0.1);
   if (name === 'lap') { tone(784, 0.12); setTimeout(() => tone(1046, 0.18), 110); }
+  if (name === 'slipstream') tone(240, 0.5, 'sawtooth', 0.07, 1100);
+  if (name.startsWith('chain')) tone(620 + Number(name.slice(5) || 1) * 90, 0.16, 'square', 0.06);
+  if (name === 'overtake') { tone(740, 0.1); setTimeout(() => tone(1108, 0.14), 80); }
   if (name === 'finish') [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => tone(f, 0.28), i * 150));
 }

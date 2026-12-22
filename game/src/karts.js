@@ -1,4 +1,5 @@
-// Kart physics: throttle, steering, drift charge, boost, spin-out, AI racing line.
+// Kart physics: throttle, steering, 3-tier drift charge, slipstream draft,
+// boost, spin-out, rival AI racing lines with personalities.
 import { TRACK, pointAtArc, surfaceAt } from './track.js';
 
 export const RACERS = [
@@ -21,7 +22,7 @@ export function makeGrid() {
       ...r, id: i, isPlayer: i === 0,
       x: p.x, y: p.y, angle: p.angle, vx: 0, vy: 0, speed: 0,
       hint: p.index, arc, lap: 1, checkpoint: 7, progress: arc - TRACK.length,
-      drift: 0, drifting: false, boost: 0, spin: 0, shield: 0,
+      drift: 0, drifting: false, boost: 0, spin: 0, shield: 0, draft: 0,
       item: null, itemRoll: 0, finished: 0, finishTime: 0,
       aiLane: (i % 3 - 1) * 46, aiPhase: i * 1.7, offroad: false,
     };
@@ -54,7 +55,12 @@ export function driveKart(k, input, dt, race) {
       k.drift = Math.min(1, k.drift + dt / 1.15);
       k.angle += input.steer * 2.55 * dt * Math.min(1, fSpeed / 300);
     } else {
-      if (k.drift >= 0.45) { k.boost = Math.max(k.boost, 0.55 + k.drift * 0.9); race.events.push({ type: 'driftBoost', kart: k }); }
+      if (k.drift >= 0.45) {
+        // Tier 1 blue / tier 2 orange / tier 3 purple MAX: longer, stronger boost.
+        const tier = k.drift >= 0.92 ? 3 : k.drift >= 0.68 ? 2 : 1;
+        k.boost = Math.max(k.boost, 0.55 + k.drift * 0.9 + (tier === 3 ? 0.55 : 0));
+        race.events.push({ type: 'driftBoost', kart: k, tier });
+      }
       k.drift = 0;
       k.angle += input.steer * 1.72 * dt * Math.min(1, Math.abs(fSpeed) / 260) * Math.sign(fSpeed || 1);
     }
@@ -116,6 +122,32 @@ export function bumpKarts(karts, race) {
       const rel = (b.vx - a.vx) * nx + (b.vy - a.vy) * ny;
       if (rel < 0) { a.vx += nx * rel * 0.6; a.vy += ny * rel * 0.6; b.vx -= nx * rel * 0.6; b.vy -= ny * rel * 0.6; race.events.push({ type: 'bump', kart: a }); }
     }
+  }
+}
+
+// Slipstream: sit in a rival's wake (ahead, close, aligned) to charge a burst.
+export function updateSlipstream(race, dt) {
+  const p = race.karts[0];
+  let best = null;
+  if (p.speed > 240 && p.spin <= 0) {
+    for (const rival of race.karts.slice(1)) {
+      const dx = rival.x - p.x, dy = rival.y - p.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 95 || dist > 275) continue;
+      const align = Math.abs(wrapAngle(Math.atan2(dy, dx) - p.angle));
+      if (align < 0.34 && (!best || dist < best.dist)) best = { rival, dist };
+    }
+  }
+  p.draftTarget = best ? best.rival : null;
+  if (best) {
+    p.draft = Math.min(1, p.draft + dt / 1.5);
+    if (p.draft >= 1) {
+      p.draft = 0;
+      p.boost = Math.max(p.boost, 1.45);
+      race.events.push({ type: 'slipstream', kart: p, target: best.rival });
+    }
+  } else {
+    p.draft = Math.max(0, p.draft - dt / 2.2);
   }
 }
 
